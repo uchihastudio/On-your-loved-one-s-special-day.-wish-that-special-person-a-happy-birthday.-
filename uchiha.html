@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="screen-orientation" content="portrait">
+    <title>Uchiha studio Cinematic Birthday</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Lato:wght@300;400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-gradient: radial-gradient(circle at center, #2b0a0a 0%, #1a0202 60%, #000000 100%);
+            --accent-pink: #e11d48;
+            --gold: #d4af37;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg-gradient);
+            font-family: 'Lato', sans-serif;
+            color: white;
+            user-select: none;
+            touch-action: none; /* Optimized for touch devices */
+        }
+
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+        }
+
+       #ui-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(0.75rem, 3vw, 2rem);
+    text-align: center;
+}
+
+
+        .interactive {
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .interactive:hover { transform: scale(1.05); }
+        .interactive:active { transform: scale(0.95); }
+
+        /* Typography */
+        .title-text {
+            font-family: 'Cinzel', serif;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            text-shadow: 0 0 15px rgba(255, 100, 100, 0.4);
+        }
+        
+        .script-text { font-family: 'Great Vibes', cursive; }
+
+        /* Button Styling */
+        .gold-btn {
+            background: linear-gradient(45deg, #d4af37, #f3e5ab, #d4af37);
+            background-size: 200% 200%;
+            color: #3e2723;
+            border: none;
+            padding: 14px 40px;
+            font-family: 'Cinzel', serif;
+            font-weight: bold;
+            letter-spacing: 2px;
+            border-radius: 4px;
+            box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
+            animation: shimmer 3s infinite linear;
+        }
+
+        @keyframes shimmer { 
+            0% { background-position: 0% 50%; } 
+            100% { background-position: 100% 50%; } 
+        }
+
+        /* Message Panel - Auto Adjustable */
+        .glass-panel {
+            background: rgba(20, 0, 0, 0.75);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            padding: 2.5rem;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 550px;
+            text-align: center;
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 1s ease-out;
+        }
+
+        .visible { opacity: 1; transform: translateY(0); }
+        .hidden { display: none !important; }
+        .fade-out { opacity: 0; pointer-events: none; transition: opacity 1s; }
+
+        /* Floating Hearts */
+        .heart-float {
+            position: absolute;
+            color: var(--accent-pink);
+            pointer-events: none;
+            z-index: 5;
+            animation: floatUpParticle 4s ease-in forwards;
+        }
+
+        @keyframes floatUpParticle {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-120px) scale(1.8); opacity: 0; }
+        }
+
+
+        /* Mobile safe viewport handling */
+@supports (height: 100svh) {
+    body, html {
+        height: 100svh;
+    }
+}
+
+body {
+    overscroll-behavior: none;
+}
+/* Fluid typography */
+.title-text {
+    font-size: clamp(2.2rem, 6vw, 4.5rem);
+}
+
+.script-text {
+    font-size: clamp(2rem, 7vw, 4rem);
+}
+#cake-ui h2 {
+    font-size: clamp(2.8rem, 8vw, 4.5rem);
+}
+
+#cake-ui .inline-flex {
+    font-size: clamp(9px, 2.5vw, 11px);
+}
+
+    </style>
+
+    <script type="x-shader/x-vertex" id="vertexShader">
+        uniform float time;
+        varying vec2 vUv;
+        void main() {
+            vUv = uv;
+            vec3 pos = position;
+            float flicker = sin(time * 10.0 + pos.y * 4.0) * 0.05 * pos.y; 
+            float wobble = cos(time * 5.0) * 0.02 * pos.y;
+            pos.x += flicker + wobble;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+    </script>
+    <script type="x-shader/x-fragment" id="fragmentShader">
+        varying vec2 vUv;
+        void main() {
+            vec3 blue = vec3(0.0, 0.2, 1.0);
+            vec3 orange = vec3(1.0, 0.6, 0.1);
+            vec3 white = vec3(1.0, 1.0, 1.0);
+            vec3 color = mix(blue, orange, smoothstep(0.0, 0.4, vUv.y));
+            color = mix(color, white, smoothstep(0.0, 0.2, vUv.y) * (1.0 - smoothstep(0.2, 0.6, vUv.y))); 
+            float alpha = 1.0;
+            if(vUv.y < 0.1) alpha = smoothstep(0.0, 0.1, vUv.y);
+            if(vUv.y > 0.8) alpha = 1.0 - smoothstep(0.8, 1.0, vUv.y);
+            gl_FragColor = vec4(color, alpha * 0.9);
+        }
+    </script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div id="intro-ui" class="interactive text-center z-50">
+            <h1 class="title-text text-5xl md:text-7xl text-pink-50 mb-4">uchiha-studio</h1>
+            <p class="text-pink-300/60 tracking-[0.4em] text-[10px] md:text-xs mb-10 uppercase">A Special Delivery For You</p>
+            <button id="start-btn" class="gold-btn interactive">Open Card</button>
+        </div>
+
+        <div id="cake-ui" class="hidden text-center interactive z-50 transition-opacity duration-1000 opacity-0">
+            <h2 class="script-text text-6xl md:text-7xl text-amber-100 mb-4 drop-shadow-2xl">Make a Wish</h2>
+            <div class="inline-flex items-center gap-3 bg-black/60 backdrop-blur-xl px-8 py-3 rounded-full border border-amber-500/20 text-amber-200">
+                <span class="animate-pulse">😮‍💨🌬️🎙️</span>
+                <span class="text-[10px] font-bold tracking-[0.2em] uppercase">Blow to Extinguish</span>
+            </div>
+            <button id="manual-blow" class="block mx-auto mt-6 text-[10px] text-white/40 hover:text-white underline uppercase tracking-widest">(Or Tap Here)</button>
+        </div>
+
+        <div id="message-ui" class="glass-panel hidden z-50">
+            <h3 class="title-text text-xl text-pink-300/80 mb-6 border-b border-white/5 pb-4">My Dearest uchiha-studio</h3>
+            <div id="typewriter" class="script-text text-3xl md:text-4xl text-gray-100 leading-relaxed min-h-[160px]"></div>
+            <div id="final-visuals" class="opacity-0 transition-opacity duration-1000 mt-8 flex flex-col items-center">
+                <img src="https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif" class="w-24 h-24 rounded-full border-2 border-pink-500/50 shadow-2xl object-cover grayscale-[0.2]" alt="Love">
+                <div class="flex gap-5 mt-6 text-3xl">
+                    <span>🌹</span><span>💑</span><span>✨</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        // --- 1. CORE THREE.JS SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x1a0202, 0.02); 
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0, 8);
+camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Optimized for high-res lab laptops
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        container.appendChild(renderer.domElement);
+
+        // --- 2. LIGHTING SYSTEM ---
+        const ambLight = new THREE.AmbientLight(0xffffff, 0.15);
+        scene.add(ambLight);
+
+        const spotLight = new THREE.SpotLight(0xffe0b2, 1);
+        spotLight.position.set(5, 8, 5);
+        spotLight.castShadow = true;
+        scene.add(spotLight);
+
+        const rimLight = new THREE.SpotLight(0xe11d48, 2.5); 
+        rimLight.position.set(-5, 5, -5);
+        scene.add(rimLight);
+
+        // --- 3. OBJECT GROUPS ---
+        const cardGroup = new THREE.Group();
+        const cakeGroup = new THREE.Group();
+        const finalGroup = new THREE.Group();
+        scene.add(cardGroup, cakeGroup, finalGroup);
+        cakeGroup.visible = finalGroup.visible = false;
+
+        // -- 3.1 TEXTURE GENERATION --
+        function createCoverTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 700;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = "#fdfbf7"; ctx.fillRect(0,0,512,700);
+            for(let i=0; i<30000; i++) {
+                ctx.fillStyle = `rgba(100,50,0,${Math.random()*0.05})`;
+                ctx.fillRect(Math.random()*512, Math.random()*700, 2, 2);
+            }
+            const s = 20;
+            for(let x=0; x<512; x+=s*2) {
+                ctx.fillStyle = "#b91c1c"; ctx.fillRect(x,0,s,s); ctx.fillRect(x,700-s,s,s);
+                ctx.fillStyle = "#1e3a8a"; ctx.fillRect(x+s,0,s,s); ctx.fillRect(x+s,700-s,s,s);
+            }
+            ctx.textAlign = "center";
+            ctx.font = "italic 40px 'Great Vibes'"; ctx.fillStyle = "#4a0404";
+            ctx.fillText("🖤🐥", 256, 300);
+            ctx.font = "bold 60px 'Cinzel'"; ctx.fillText("uchiha-studio", 256, 380);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createInsideTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 700;
+    const ctx = c.getContext('2d');
+    const texture = new THREE.CanvasTexture(c);
+
+    function drawImage(img) {
+        ctx.fillStyle = "#fff0f5";
+        ctx.fillRect(0, 0, 512, 700);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#881337";
+
+        ctx.font = "bold 40px 'Playfair Display'";
+        ctx.fillText("Happy 26th Birthday,", 256, 100);
+
+        ctx.font = "bold 50px 'Playfair Display'";
+        ctx.fillText("uchiha-studio 🎉💖", 256, 160);
+
+        ctx.font = "italic 28px 'Lato'";
+        ctx.fillStyle = "#4a0404";
+        ctx.fillText("Wishing you a year full of happiness.", 256, 230);
+        ctx.fillText("Enjoy your birthday massage and let", 256, 270);
+        ctx.fillText("all the stress melt away. Have an", 256, 310);
+        ctx.fillText("amazing day! 💆‍♀️✨", 256, 350);
+
+        const photoY = 400;
+
+        // Photo frame
+        ctx.fillStyle = "white";
+        ctx.shadowColor = "rgba(0,0,0,0.25)";
+        ctx.shadowBlur = 15;
+        ctx.fillRect(156, photoY, 200, 220);
+        ctx.shadowBlur = 0;
+
+        if (img) {
+            ctx.drawImage(img, 166, photoY + 10, 180, 180);
+        } else {
+            ctx.fillStyle = "#f9a8d4";
+            ctx.fillRect(166, photoY + 10, 180, 180);
+            ctx.font = "80px Arial";
+            ctx.fillText("😅", 256, photoY + 120);
+        }
+
+        texture.needsUpdate = true;
+    }
+
+    // Load image safely
+    const img = new Image();
+    img.onload = () => drawImage(img);
+    img.onerror = () => drawImage(null);
+
+    // ✅ RELATIVE PATH (THIS IS CORRECT)
+    img.src = "img/logo1.png";
+
+    return texture;
+}
+
+
+        // -- 3.2 CARD CONSTRUCTION --
+        const cardW = 3.5, cardH = 5, cardThick = 0.05;
+        const coverMat = new THREE.MeshStandardMaterial({ map: createCoverTexture(), roughness: 0.8 });
+        const insideMat = new THREE.MeshStandardMaterial({ map: createInsideTexture(), roughness: 0.8 });
+        const backMat = new THREE.MeshStandardMaterial({ color: 0xfdfbf7 });
+
+        const rightMesh = new THREE.Mesh(new THREE.BoxGeometry(cardW, cardH, cardThick), [backMat, backMat, backMat, backMat, insideMat, backMat]);
+        rightMesh.position.set(cardW/2, 0, 0);
+        
+        const leftPivot = new THREE.Group();
+        const leftMesh = new THREE.Mesh(new THREE.BoxGeometry(cardW, cardH, cardThick), [backMat, backMat, backMat, backMat, coverMat, new THREE.MeshStandardMaterial({color: 0xfdfbf7})]);
+        leftMesh.position.set(-cardW/2, 0, 0.02);
+        leftPivot.add(leftMesh);
+        leftPivot.position.set(0, 0, cardThick / 2);
+leftPivot.position.set(0, 0, cardThick / 2);
+leftPivot.rotation.y = Math.PI; 
+
+        cardGroup.add(rightMesh, leftPivot);
+
+        // -- 3.3 CAKE --
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.1, 32), new THREE.MeshStandardMaterial({color: 0xffffff}));
+        plate.position.y = -1.5; cakeGroup.add(plate);
+        const l1 = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 1.2, 32), new THREE.MeshStandardMaterial({color: 0x3e2723}));
+        l1.position.y = -0.9; cakeGroup.add(l1);
+        const l2 = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 1, 32), new THREE.MeshStandardMaterial({color: 0xfbcfe8}));
+        l2.position.y = 0.2; cakeGroup.add(l2);
+
+        for(let i=0; i<5; i++) {
+            const angle = (i/5)*Math.PI*2;
+            const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 16), new THREE.MeshStandardMaterial({color: 0xd4af37}));
+            candle.position.set(Math.cos(angle)*1.2, 1.2, Math.sin(angle)*1.2);
+            cakeGroup.add(candle);
+            const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.5), new THREE.ShaderMaterial({
+                uniforms: { time: { value: 0 } },
+                vertexShader: document.getElementById('vertexShader').textContent,
+                fragmentShader: document.getElementById('fragmentShader').textContent,
+                transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+            }));
+            flame.position.y = 0.6; candle.add(flame);
+            flame.userData = { isFlame: true };
+            const light = new THREE.PointLight(0xffa000, 1, 3);
+            light.position.y = 0.5; candle.add(light);
+        }
+
+        // -- 3.4 FINALE HEART --
+        const heartShape = new THREE.Shape();
+        heartShape.moveTo(0.5, 0.5);
+        heartShape.bezierCurveTo(0.5, 0.5, 0.4, 0, 0, 0);
+        heartShape.bezierCurveTo(-0.6, 0, -0.6, 0.7, -0.6, 0.7);
+        heartShape.bezierCurveTo(-0.6, 1.1, -0.3, 1.54, 0.5, 1.9);
+        heartShape.bezierCurveTo(1.2, 1.54, 1.6, 1.1, 1.6, 0.7);
+        heartShape.bezierCurveTo(1.6, 0.7, 1.6, 0, 1.0, 0);
+        heartShape.bezierCurveTo(0.7, 0, 0.5, 0.5, 0.5, 0.5);
+        const heartObj = new THREE.Mesh(new THREE.ExtrudeGeometry(heartShape, {depth:0.4, bevelEnabled:true, bevelThickness:0.1}), new THREE.MeshStandardMaterial({color:0xff0000, metalness:0.5, roughness:0.1}));
+        heartObj.scale.set(0.1, 0.1, 0.1); heartObj.rotation.z = Math.PI;
+        finalGroup.add(heartObj);
+
+        // --- 4. ANIMATION LOGIC ---
+        const starsGeo = new THREE.BufferGeometry();
+        const starPos = [];
+        for(let i=0; i<1000; i++) starPos.push((Math.random()-0.5)*50, (Math.random()-0.5)*50, (Math.random()-0.5)*50 - 10);
+        starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+        scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({color:0xffffff, size:0.08, transparent:true, opacity:0.6})));
+
+        let stage = 0;
+        const clock = new THREE.Clock();
+        const mouse = new THREE.Vector2();
+
+       window.addEventListener('mousemove', (e) => {
+    if (window.innerWidth < 768) return;
+    mouse.x = (e.clientX/window.innerWidth)*2-1;
+    mouse.y = -(e.clientY/window.innerHeight)*2+1;
+    if(stage === 0) gsap.to(cardGroup.rotation, {
+        x: mouse.y*0.2,
+        y: mouse.x*0.2,
+        duration: 1.2
+    });
+});
+
+
+       document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('intro-ui').classList.add('fade-out');
+    stage = 1;
+
+    const tl = gsap.timeline();
+
+    // Step 1: hold center for 1 second (dramatic pause)
+    tl.to({}, { duration: 1 });
+
+    // Step 2: open the greeting card
+    tl.to(leftPivot.rotation, {
+        y: 0,
+        duration: 1.8,
+        ease: "power2.inOut"
+    });
+
+    // Step 3: slide card LEFT for second-page focus (mobile friendly)
+    tl.to(cardGroup.position, {
+        x: -2.2,     // 👈 slide left
+        duration: 1.4,
+        ease: "power3.inOut"
+    }, "-=0.8");
+
+    // Step 4: camera centers on right page
+    tl.to(camera.position, {
+        x: -1,
+        y: 0,
+        z: 9.5,
+        duration: 1.4,
+        ease: "power3.inOut"
+    }, "<");
+
+    tl.call(() => setTimeout(toCakeStage, 4000));
+});
+
+        function toCakeStage() {
+            stage = 2;
+            gsap.to(cardGroup.position, {y: 15, duration: 1.5, ease: "power2.in"});
+            cakeGroup.visible = true;
+            cakeGroup.position.y = -5;
+            gsap.to(cakeGroup.position, {y: -0.5, duration: 2, ease: "elastic.out(1, 0.8)"});
+            const ui = document.getElementById('cake-ui');
+            ui.classList.remove('hidden');
+            setTimeout(() => ui.classList.add('visible', 'opacity-100'), 100);
+            initAudio();
+        }
+
+        let isBlowing = false;
+        async function initAudio() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                const ctx = new (window.AudioContext||window.webkitAudioContext)();
+                const analyser = ctx.createAnalyser();
+                ctx.createMediaStreamSource(stream).connect(analyser);
+                const buffer = new Uint8Array(analyser.frequencyBinCount);
+                function listen() {
+                    if(stage !== 2 || isBlowing) return;
+                    analyser.getByteFrequencyData(buffer);
+                    let sum = 0; for(let i=0; i<buffer.length; i++) sum+=buffer[i];
+                    if(sum/buffer.length > 42) extinguish();
+                    else requestAnimationFrame(listen);
+                }
+                listen();
+            } catch(e) { console.log("Mic fail"); }
+        }
+
+        document.getElementById('manual-blow').addEventListener('click', extinguish);
+
+        function extinguish() {
+            if(isBlowing) return;
+            isBlowing = true;
+            document.getElementById('cake-ui').classList.add('fade-out');
+            cakeGroup.traverse(obj => {
+                if(obj.userData.isFlame) gsap.to(obj.scale, {x:0, y:0, duration: 0.4, delay: Math.random()*0.3});
+                if(obj.isPointLight) gsap.to(obj, {intensity: 0, duration: 0.4, delay: Math.random()*0.3});
+            });
+            for(let i=0; i<30; i++) {
+                const h = document.createElement('div');
+                h.innerHTML = '❤'; h.className = 'heart-float';
+                h.style.left = Math.random()*100 + 'vw'; h.style.bottom = '0';
+                h.style.fontSize = (20 + Math.random()*25) + 'px';
+                h.style.animationDuration = (3 + Math.random()*2) + 's';
+                document.body.appendChild(h);
+            }
+            setTimeout(toMessageStage, 3000);
+        }
+
+        function toMessageStage() {
+            stage = 3;
+            gsap.to(cakeGroup.position, {y: -10, duration: 1.5});
+            const msgUI = document.getElementById('message-ui');
+            msgUI.classList.remove('hidden');
+            setTimeout(() => msgUI.classList.add('visible'), 50);
+            const txt = "Happy Birthday 🌸. You may never know how special you are to me, but I hope your life is always filled with love, laughter, and peace. Always be blessed.";
+            let i=0; const el = document.getElementById('typewriter');
+            function type() {
+                if(i<txt.length) { el.innerHTML += txt.charAt(i); i++; setTimeout(type, 50); }
+                else { document.getElementById('final-visuals').classList.replace('opacity-0', 'opacity-100'); setTimeout(toFinalStage, 6000); }
+            }
+            type();
+        }
+
+        function toFinalStage() {
+            stage = 4;
+            document.getElementById('message-ui').classList.add('fade-out');
+            finalGroup.visible = true;
+            gsap.to(heartObj.scale, {x: 4, y: 4, z: 4, duration: 3, ease: "elastic.out(1, 0.5)"});
+            gsap.to(heartObj.position, {y: 10, x: 5, duration: 5, delay: 3});
+            const plane = new THREE.Mesh(new THREE.ConeGeometry(1, 3, 4), new THREE.MeshStandardMaterial({color:0xffffff}));
+            plane.geometry.rotateX(Math.PI/2); plane.position.set(-15, -5, 0);
+            finalGroup.add(plane);
+            gsap.to(plane.position, {x: 25, y: 10, z: -5, duration: 5, delay: 3});
+            gsap.to(plane.rotation, {y: Math.PI/2, z: -0.5, duration: 5, delay: 3});
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+            cakeGroup.traverse(obj => {
+                if(obj.userData.isFlame) {
+                    obj.material.uniforms.time.value = t;
+                    obj.lookAt(camera.position);
+                }
+            });
+            if(stage === 2) cakeGroup.rotation.y = t * 0.15;
+            if(stage === 4) heartObj.rotation.y = t * 2.5;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth/window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const isMobile = window.innerWidth < 768;
+
+renderer.setPixelRatio(
+    isMobile ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2)
+);
+
+    </script>
+</body>
+</html>
