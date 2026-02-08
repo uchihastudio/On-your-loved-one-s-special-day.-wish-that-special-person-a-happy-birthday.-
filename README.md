@@ -1,0 +1,2 @@
+# On-your-loved-one-s-special-day.-wish-that-special-person-a-happy-birthday.-
+🎉 Interactive 3D Birthday Experience (Facebook Story Style) A hyper-realistic, cinematic 3D birthday greeting web application built with Three.js and GSAP. This project simulates a mobile Android/Facebook Story interface, featuring interactive 3D elements, physics-based lighting, and microphone integration for a truly immersive experience.
